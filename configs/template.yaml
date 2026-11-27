@@ -1,0 +1,35 @@
+# One config file per experiment. Copy this file and change ONE factor per run.
+experiment:
+  run_id: TODO          # unique id, also written to experiments/experiments.csv
+  author: TODO          # team member who runs it
+  seed: 42
+
+data:
+  dataset: IbrahimAmin/egyptian-arabic-hate-speech
+  train_path: data/raw/train.csv      # created by data/download_data.py
+  test_path: data/raw/test.csv
+  val_fraction: 0.15                  # validation is cut from train, stratified
+  max_len: TODO                       # justify from EDA (text length distribution)
+  vocab_size: TODO
+  text_column: text
+  label_column: label
+
+model:
+  name: TODO                          # simple_rnn | lstm | gru | baseline
+  embedding_dim: TODO
+  units: TODO
+  dropout: TODO
+  clipnorm: TODO
+
+training:
+  optimizer: TODO                     # sgd | sgd_momentum | adam
+  learning_rate: TODO
+  batch_size: TODO
+  epochs: TODO
+  early_stopping_patience: TODO       # monitor val_loss
+  class_weights: TODO                 # true | false
+
+outputs:
+  experiments_csv: experiments/experiments.csv
+  curves_dir: experiments/curves
+  model_dir: models

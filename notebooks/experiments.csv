@@ -1,0 +1,7 @@
+run_id,author,model,dropout,lr,batch,optimizer,params,best_epoch,val_acc,val_macro_f1
+A1_unseeded,Ahmed,SimpleRNN,0.3,0.001,64,adam,336709,4,0.8145,0.819
+A2_nodrop,Ahmed,SimpleRNN,0.0,0.001,64,adam,336709,4,0.7238,0.734
+A3_d03,Ahmed,SimpleRNN,0.3,0.001,64,adam,336709,3,0.7879,0.793
+A4_d05,Ahmed,SimpleRNN,0.5,0.001,64,adam,336709,3,0.791,0.796
+B1_lstm,Ahmed,LSTM,0.3,0.001,64,adam,361477,9,0.7533,0.757
+C1_gru,Ahmed,GRU,0.3,0.001,64,adam,353413,6,0.7543,0.744

@@ -18,12 +18,11 @@ def majority_baseline(train_labels):
     class MajorityPredictor:
         def predict(self, X):
             return np.full(len(X), most_frequent_class, dtype=int)
+            
     return MajorityPredictor()
 
 def learned_baseline(config: Dict[str, Any]):
     """Build the simple learned baseline (TF-IDF + Logistic Regression from notebook)."""
-    # Note: For a pure Keras pipeline, this returns an sklearn pipeline. 
-    # In a real modular setup, we'd use a Keras MLP, but this matches your notebook exactly.
     return {
         'vectorizer': TfidfVectorizer(min_df=2),
         'classifier': LogisticRegression(max_iter=1000, class_weight='balanced')

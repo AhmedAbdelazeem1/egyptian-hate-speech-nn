@@ -146,7 +146,7 @@ def save_curves(history, config: Dict[str, Any]) -> None:
         plt.savefig(os.path.join(out, f'{run_id}_{metric}.png')); plt.close()
 
 
-def train(config: Dict[str, Any]) -> Dict[str, Any]:
+def train(config: Dict[str, Any]) -> Dict[str, Any]:  # returns val metrics + run_id + model_path
     """Prepare data, build, train, evaluate on VALIDATION only, log."""
     e, t = config['experiment'], config['training']
     set_seed(e['seed'])
@@ -177,10 +177,11 @@ def train(config: Dict[str, Any]) -> Dict[str, Any]:
     save_curves(history, config)
     model_dir = config['outputs']['model_dir']
     os.makedirs(model_dir, exist_ok=True)
-    model.save(os.path.join(model_dir, f"{e['run_id']}.keras"))
+    model_path = os.path.join(model_dir, f"{e['run_id']}.keras")
+    model.save(model_path)
     print(f"[{e['run_id']}] val_macro_f1={val_metrics['macro_f1']:.4f} "
           f"per-class recall={val_metrics['recall']}")
-    return val_metrics
+    return {**val_metrics, 'run_id': e['run_id'], 'model_path': model_path}
 
 
 if __name__ == "__main__":

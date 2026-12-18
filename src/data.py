@@ -127,5 +127,13 @@ def prepare_datasets(config: Dict[str, Any]) -> Tuple[Any, Any, Any, Dict[str, A
 
     info = {'label2idx': label2idx, 'num_classes': len(label2idx),
             'vocab_size': len(word2idx), 'class_weights': get_class_weights(y_tr),
+            'dedup_stats': dedup_stats,
+            'train_texts': train_df['clean_text'].tolist(),
+            'val_texts': val_df['clean_text'].tolist(),
+            'test_texts': test_df['clean_text'].tolist(),
+            'test_raw_texts': test_df[text_col].astype(str).tolist()}
+    return (X_tr, y_tr), (X_val, y_val), (X_test, y_test), info
+    info = {'label2idx': label2idx, 'num_classes': len(label2idx),
+            'vocab_size': len(word2idx), 'class_weights': get_class_weights(y_tr),
             'dedup_stats': dedup_stats}
     return (X_tr, y_tr), (X_val, y_val), (X_test, y_test), info

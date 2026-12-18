@@ -86,23 +86,18 @@ def count_params_by_hand(config: Dict[str, Any]) -> Dict[str, int]:
     units = config['model']['units']
     num_classes = config['data']['num_classes']
     
-    # Formulas from spec 3.4
     emb_params = vocab_size * embedding_dim
     dense_params = units * num_classes + num_classes
-    
-    # RNN: units * (features + units + 1)
     rnn_params = units * (embedding_dim + units + 1)
-    # LSTM: 4 * units * (features + units + 1)
     lstm_params = 4 * units * (embedding_dim + units + 1)
-    # GRU: 3 * units * (features + units + 1) [Keras default]
     gru_params = 3 * units * (embedding_dim + units + 1)
     
     return {
         'embedding': emb_params,
         'dense': dense_params,
-        'simple_rnn_total': emb_params + rnn_params + dense_params, # 336,709
-        'lstm_total': emb_params + lstm_params + dense_params,      # 361,477
-        'gru_total': emb_params + gru_params + dense_params         # 353,413
+        'simple_rnn_total': emb_params + rnn_params + dense_params,
+        'lstm_total': emb_params + lstm_params + dense_params,
+        'gru_total': emb_params + gru_params + dense_params
     }
 
 def build_model(config: Dict[str, Any]):
@@ -117,5 +112,3 @@ def build_model(config: Dict[str, Any]):
         return build_gru(config)
     else:
         raise ValueError(f"Unknown model name: {model_name}")
-
-

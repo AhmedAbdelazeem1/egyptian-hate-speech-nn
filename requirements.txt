@@ -1,10 +1,7 @@
-tensorflow==2.19.0
-numpy==2.1.3
-pandas==2.2.3
-scikit-learn==1.6.1
-matplotlib==3.10.1
-pyarrow==19.0.1
-requests==2.32.3
-pyyaml==6.0.2
-gradio==5.23.1
-huggingface_hub==0.30.2
+tensorflow==2.22.0
+scikit-learn==1.9.1
+pandas==3.0.6
+numpy==2.5.4
+pyyaml==6.0.3
+matplotlib==3.11.2
+gradio==6.34.0

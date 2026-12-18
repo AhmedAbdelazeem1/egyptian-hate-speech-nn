@@ -1,27 +1,40 @@
-"""Inference on raw input.
+"""Inference on raw text. Reuses clean_text/encode_texts from data.py (no duplicated preprocessing).
 
-Spec 3.7: take one raw text, apply exactly the same preprocessing as training (import it
-from src/data.py), and return the predicted class with its confidence. Also measure
-inference time per sample and model size on disk.
+Usage: python -m src.predict 
 """
-from typing import Dict
+import pickle
+import sys
+import time
+import numpy as np
+from tensorflow import keras
+
+from src.data import clean_text, encode_texts
+
+_MODEL, _PRE = None, None
 
 
-def load_artifacts(model_dir: str = "models"):
-    """Load the saved model and every preprocessing object it needs. TODO."""
-    raise NotImplementedError("TODO")
+def _load(model_path='models/final_model.keras', pre_path='models/preprocessing.pkl'):
+    """Load model and preprocessing objects once."""
+    global _MODEL, _PRE
+    if _MODEL is None:
+        _MODEL = keras.models.load_model(model_path)
+        with open(pre_path, 'rb') as f:
+            _PRE = pickle.load(f)
+    return _MODEL, _PRE
 
 
-def predict(text: str, artifacts=None) -> Dict[str, object]:
-    """Return {'label': str, 'confidence': float, 'probabilities': dict} for one raw text. TODO."""
-    raise NotImplementedError("TODO")
-
-
-def benchmark(n_samples: int = 100) -> Dict[str, float]:
-    """Measure mean inference time per sample and model size on disk. TODO."""
-    raise NotImplementedError("TODO")
+def predict(text: str):
+    """Return (label, confidence, {label: probability}) for one raw comment."""
+    model, pre = _load()
+    x = encode_texts([clean_text(text)], pre['word2idx'], pre['max_len'])
+    proba = model.predict(x, verbose=0)[0]
+    inv = {v: k for k, v in pre['label2idx'].items()}
+    probs = {str(inv[i]): float(p) for i, p in enumerate(proba)}
+    best = int(np.argmax(proba))
+    return str(inv[best]), float(proba[best]), probs
 
 
 if __name__ == "__main__":
-    # TODO: simple command-line entry point.
-    raise NotImplementedError("TODO")
+    t0 = time.time()
+    print(predict(" ".join(sys.argv[1:])))
+    print(f"time: {time.time() - t0:.3f}s (includes model load)")

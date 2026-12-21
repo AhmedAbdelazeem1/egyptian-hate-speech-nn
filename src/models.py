@@ -55,17 +55,6 @@ def build_model(config: Dict[str, Any]):
     return builders[name](config)
 
 
-def compile_model(model, config: Dict[str, Any]):
-    """Compile with optimizer chosen in config; clipnorm guards exploding gradients."""
-    t = config['train']
-    opts = {'sgd': lambda: keras.optimizers.SGD(t['lr'], clipnorm=t.get('clipnorm', 1.0)),
-            'sgd_momentum': lambda: keras.optimizers.SGD(t['lr'], momentum=0.9, clipnorm=t.get('clipnorm', 1.0)),
-            'adam': lambda: keras.optimizers.Adam(t['lr'], clipnorm=t.get('clipnorm', 1.0))}
-    model.compile(optimizer=opts[t.get('optimizer', 'adam')](),
-                  loss='sparse_categorical_crossentropy', metrics=['accuracy'])
-    return model
-
-
 def count_params_by_hand(config: Dict[str, Any]) -> Dict[str, Dict[str, int]]:
     """Per-layer hand counts for all three models (spec 3.4 formulas)."""
     V = config['data']['vocab_size']; K = config['data']['num_classes']
@@ -89,3 +78,59 @@ def verify_params(model, config: Dict[str, Any]) -> None:
     assert hand['total'] == model.count_params(), \
         f"Mismatch: hand={hand['total']} keras={model.count_params()}"
     print("OK: hand count matches model.summary()")
+
+
+def describe_architectures(config: Dict[str, Any]) -> str:
+    """Markdown table for the report: layer, output shape, hand count, Keras count (all 3 models).
+
+    Requires config['data']['vocab_size'] and ['num_classes'] (filled by prepare_datasets).
+    """
+    import copy
+    formulas = {
+        'simple_rnn': "units x (features + units + 1)",
+        'lstm': "4 x units x (features + units + 1)",
+        'gru': "3 x units x (features + units + 2)",
+    }
+    labels = {'simple_rnn': 'Model A - SimpleRNN', 'lstm': 'Model B - LSTM', 'gru': 'Model C - GRU'}
+    hand_all = count_params_by_hand(config)
+    lines = []
+    for name in ('simple_rnn', 'lstm', 'gru'):
+        cfg = copy.deepcopy(config)
+        cfg['model']['name'] = name
+        model = build_model(cfg)
+        hand = hand_all[name]
+        keys = ["embedding", "recurrent", "dropout", "dense"]
+        lines += [f"### {labels[name]}", "",
+                  "| Layer | Output shape | Hand formula | Hand count | Keras count |",
+                  "|---|---|---|---:|---:|"]
+        V, E, U, K = (cfg['data']['vocab_size'], cfg['model']['embedding_dim'],
+                      cfg['model']['units'], cfg['data']['num_classes'])
+        form = {'embedding': f"{V} x {E}", 'recurrent': f"{formulas[name]} = " + {
+                    'simple_rnn': f"{U} x ({E}+{U}+1)", 'lstm': f"4 x {U} x ({E}+{U}+1)",
+                    'gru': f"3 x {U} x ({E}+{U}+2)"}[name],
+                'dropout': "no weights", 'dense': f"{U} x {K} + {K}"}
+        for layer, key in zip(model.layers, keys):
+            lines.append(f"| {layer.name} | {tuple(layer.output.shape)} | {form[key]} | "
+                         f"{hand[key]:,} | {layer.count_params():,} |")
+        lines.append(f"| **total** | | | **{hand['total']:,}** | **{model.count_params():,}** |")
+        assert hand['total'] == model.count_params()
+        lines.append("")
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":
+    import argparse
+    import os
+    from src.train import load_config
+    from src.data import prepare_datasets
+    ap = argparse.ArgumentParser(description="Write hand-vs-Keras parameter tables for all 3 models")
+    ap.add_argument('--config', required=True)
+    ap.add_argument('--out', default='experiments/param_counts.md')
+    args = ap.parse_args()
+    cfg = load_config(args.config)
+    prepare_datasets(cfg, write_artifacts=False)       # fills vocab_size / num_classes
+    table = describe_architectures(cfg)
+    os.makedirs(os.path.dirname(args.out), exist_ok=True)
+    with open(args.out, 'w', encoding='utf-8') as f:
+        f.write("# Hand-computed vs Keras parameter counts\n\n" + table)
+    print(table)

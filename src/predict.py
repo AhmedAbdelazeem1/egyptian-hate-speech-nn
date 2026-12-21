@@ -1,6 +1,6 @@
-"""Inference on raw text. Reuses clean_text/encode_texts from data.py (no duplicated preprocessing).
+"""Inference on raw text. Reuses preprocess_text/encode_texts from data.py (no duplicated preprocessing).
 
-Usage: python -m src.predict 
+Usage: python -m src.predict "<text>"
 """
 import pickle
 import sys
@@ -8,7 +8,7 @@ import time
 import numpy as np
 from tensorflow import keras
 
-from src.data import clean_text, encode_texts
+from src.data import preprocess_text, encode_texts
 
 _MODEL, _PRE = None, None
 
@@ -26,7 +26,8 @@ def _load(model_path='models/final_model.keras', pre_path='models/preprocessing.
 def predict(text: str):
     """Return (label, confidence, {label: probability}) for one raw comment."""
     model, pre = _load()
-    x = encode_texts([clean_text(text)], pre['word2idx'], pre['max_len'])
+    clean = preprocess_text(text, pre.get('light_stem', False))   # same steps as training
+    x = encode_texts([clean], pre['word2idx'], pre['max_len'])
     proba = model.predict(x, verbose=0)[0]
     inv = {v: k for k, v in pre['label2idx'].items()}
     probs = {str(inv[i]): float(p) for i, p in enumerate(proba)}

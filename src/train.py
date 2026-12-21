@@ -100,6 +100,8 @@ def gradient_tape_demo(config: Dict[str, Any], steps: int = 30) -> List[float]:
     plt.title('GradientTape manual training'); 
     out = os.path.join(config['outputs']['curves_dir'], 'gradient_tape_demo.png')
     os.makedirs(os.path.dirname(out), exist_ok=True); plt.savefig(out); plt.close()
+    with open(os.path.join(os.path.dirname(out), 'gradient_tape_losses.json'), 'w') as f:
+        json.dump({'steps': steps, 'losses': losses}, f)
     return losses
 
 

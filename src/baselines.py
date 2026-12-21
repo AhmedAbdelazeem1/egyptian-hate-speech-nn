@@ -15,7 +15,7 @@ from src.train import load_config
 
 
 def fit_baselines(info, y_train):
-    """Fit both baselines on TRAIN only. Returns (majority_predictor, predict_fn_tfidf)."""
+    """Fit both baselines on TRAIN only. Returns (majority_predictor, tfidf_predict, tfidf_predict_proba)."""
     maj = majority_baseline(list(y_train))
     parts = learned_baseline()
     vec, clf = parts['vectorizer'], parts['classifier']
@@ -34,7 +34,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument('--config', required=True)
     cfg = load_config(ap.parse_args().config)
-    (X_tr, y_tr), (X_val, y_val), _, info = prepare_datasets(cfg)
+    (X_tr, y_tr), (X_val, y_val), _, info = prepare_datasets(cfg, write_artifacts=False)
     maj, tfidf_pred, _ = fit_baselines(info, y_tr)
     out = {'majority': scores(y_val, maj.predict(X_val)),
            'tfidf_logreg': scores(y_val, tfidf_pred(info['val_texts']))}

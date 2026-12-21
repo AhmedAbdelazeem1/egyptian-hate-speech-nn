@@ -1,7 +1,7 @@
 """Data loading, cleaning, splitting and preprocessing (leak-free).
 
 Config keys used (config['data']): raw_dir, text_col, label_col, val_fraction,
-seed, max_len, min_freq, artifacts_dir.
+seed, max_len, min_freq, artifacts_dir, light_stem (optional, default false).
 """
 import os
 import re
@@ -36,6 +36,33 @@ def clean_text(text: str) -> str:
     text = re.sub(r"(.)\1{2,}", r"\1\1", text)    # collapse elongation: هههههه -> هه
     text = re.sub(r"[^\w\s]", " ", text)
     return re.sub(r"\s+", " ", text).strip()
+
+
+# Optional light stemming: Arabic attaches the article/conjunction to the word, so inflected
+# forms of one insult look like different tokens (high OOV rate). Used only when
+# config['data']['light_stem'] is true (a candidate fix tested on validation, see report).
+_CLITICS = ("وال", "بال", "كال", "فال", "لل", "ال")
+
+
+def light_stem(text: str) -> str:
+    """Strip a leading article/conjunction clitic from each word (keeps >= 3 remaining letters)."""
+    out = []
+    for w in text.split():
+        for p in _CLITICS:
+            if w.startswith(p) and len(w) - len(p) >= 3:
+                w = w[len(p):]
+                break
+        else:
+            if w.startswith("و") and len(w) >= 5:
+                w = w[1:]
+        out.append(w)
+    return " ".join(out)
+
+
+def preprocess_text(text: str, stem: bool = False) -> str:
+    """clean_text (+ optional light_stem). The ONE function training and inference both call."""
+    t = clean_text(text)
+    return light_stem(t) if stem else t
 
 
 def remove_duplicates(train_df, test_df, label_col: str):
@@ -95,12 +122,19 @@ def get_class_weights(y_train) -> Dict[int, float]:
     return {int(c): float(x) for c, x in zip(classes, w)}
 
 
-def prepare_datasets(config: Dict[str, Any]) -> Tuple[Any, Any, Any, Dict[str, Any]]:
-    """Full pipeline. Also writes vocab_size / num_classes back into the config."""
+def prepare_datasets(config: Dict[str, Any], write_artifacts: bool = True) -> Tuple[Any, Any, Any, Dict[str, Any]]:
+    """Full pipeline. Also writes vocab_size / num_classes back into the config.
+
+    Every fitted object (vocabulary, label map, class weights) is fitted on the
+    TRAIN split only. With write_artifacts=False the preprocessing pickle in
+    artifacts_dir is left untouched (used by evaluate.py so that scoring never
+    rewrites the files the demo depends on).
+    """
     d = config['data']
     train_df, test_df, text_col, label_col = load_raw(config)
-    train_df['clean_text'] = train_df[text_col].apply(clean_text)
-    test_df['clean_text'] = test_df[text_col].apply(clean_text)
+    stem = bool(d.get('light_stem', False))
+    train_df['clean_text'] = train_df[text_col].apply(lambda t: preprocess_text(t, stem))
+    test_df['clean_text'] = test_df[text_col].apply(lambda t: preprocess_text(t, stem))
 
     train_df, dedup_stats = remove_duplicates(train_df, test_df, label_col)
     train_df, val_df = split_train_val(train_df, d.get('val_fraction', 0.15),
@@ -120,10 +154,12 @@ def prepare_datasets(config: Dict[str, Any]) -> Tuple[Any, Any, Any, Dict[str, A
     d['vocab_size'] = len(word2idx)
     d['num_classes'] = len(label2idx)
 
-    art_dir = d.get('artifacts_dir', 'models')
-    os.makedirs(art_dir, exist_ok=True)
-    with open(os.path.join(art_dir, 'preprocessing.pkl'), 'wb') as f:
-        pickle.dump({'word2idx': word2idx, 'label2idx': label2idx, 'max_len': max_len}, f)
+    if write_artifacts:
+        art_dir = d.get('artifacts_dir', 'models')
+        os.makedirs(art_dir, exist_ok=True)
+        with open(os.path.join(art_dir, 'preprocessing.pkl'), 'wb') as f:
+            pickle.dump({'word2idx': word2idx, 'label2idx': label2idx, 'max_len': max_len,
+                         'light_stem': stem}, f)
 
     info = {'label2idx': label2idx, 'num_classes': len(label2idx),
             'vocab_size': len(word2idx), 'class_weights': get_class_weights(y_tr),
@@ -132,8 +168,4 @@ def prepare_datasets(config: Dict[str, Any]) -> Tuple[Any, Any, Any, Dict[str, A
             'val_texts': val_df['clean_text'].tolist(),
             'test_texts': test_df['clean_text'].tolist(),
             'test_raw_texts': test_df[text_col].astype(str).tolist()}
-    return (X_tr, y_tr), (X_val, y_val), (X_test, y_test), info
-    info = {'label2idx': label2idx, 'num_classes': len(label2idx),
-            'vocab_size': len(word2idx), 'class_weights': get_class_weights(y_tr),
-            'dedup_stats': dedup_stats}
     return (X_tr, y_tr), (X_val, y_val), (X_test, y_test), info
